@@ -1,0 +1,144 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro; 
+using System.Collections;
+// using System.IO;
+// using UnityEditor.PackageManager;
+// using System.Security.Cryptography;
+// using System.Text;
+// using UnityEngine.Networking;
+// using System;
+using UnityEngine.SceneManagement;
+
+
+
+public class create_account : MonoBehaviour
+{
+    private TMP_InputField idInput;
+    private TMP_InputField pwdInput_first;
+    private TMP_InputField pwdInput_last;
+
+    private Button loginBtn;
+    private RectTransform login_back;
+    // 입력 값을 저장할 변수
+    private string savedID;
+    private string savedPWD;
+
+    public web_account web_account;
+    void Start()
+    {
+        idInput = GameObject.Find("id_input")?.GetComponent<TMP_InputField>();
+        pwdInput_first = GameObject.Find("pwd_first")?.GetComponent<TMP_InputField>();
+        pwdInput_last = GameObject.Find("pwd_recheck")?.GetComponent<TMP_InputField>();
+        loginBtn = GameObject.Find("make_account_btn")?.GetComponent<Button>();
+        login_back = GameObject.Find("login")?.GetComponent<RectTransform>();
+
+        // 버튼 클릭 이벤트 연결
+        loginBtn?.onClick.AddListener(cre_act_OnLoginButtonClicked);
+
+
+    }
+
+    // ⭐ 비밀번호가 일치하거나 파일이 새로 생성되었을 때 실행될 후속 코드 부분 ⭐
+    private void ExecuteSubsequentCode()
+    {
+        StartCoroutine(changeHeight(login_back, 1f, 0.8f, 100f));
+        StartCoroutine(changeHeight(idInput.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(changeHeight(pwdInput_first.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(changeHeight(GameObject.Find("login_btn")?.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("passwd")?.GetComponent<TMP_Text>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("user_id")?.GetComponent<TMP_Text>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("title")?.GetComponent<TMP_Text>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("login_btn_text")?.GetComponent<TMP_Text>(), 1f, 0f));
+    }
+
+    public void cre_act_OnLoginButtonClicked()
+    {
+        // GetAccount("test_user");
+
+        if (idInput.text != "")
+        {
+            if (pwdInput_first.text == pwdInput_last.text && pwdInput_first.text != "" && pwdInput_last.text != "")
+            {
+                Debug.Log($"굿 {pwdInput_first.text}, {pwdInput_last.text}");
+                StartCoroutine(web_account.MainFlow(2, idInput.text, pwdInput_last.text, (result) =>
+                {
+                    Debug.Log("결과: " + result);
+                    if (result == "isit_id")
+                    {
+                        Debug.LogError("이미 사용 중이거나 사용할 수 없는 아이디입니다.");
+                    }
+                    if (result == "make_ok")
+                    {
+                        Debug.Log("굿굿");
+                        SceneManager.LoadScene("login");
+                    }
+                }));
+            }
+            else if (pwdInput_first.text != "" || pwdInput_last.text != "")
+            {
+                Debug.LogError($"비번 틀림 {pwdInput_first.text}, {pwdInput_last.text}");
+            }
+            else
+            {
+                Debug.LogError("비번 없음");
+            }
+        }
+        else
+        {
+            Debug.LogError("아이디 없음");
+        }
+    }
+    // RectTransform의 height를 지정된 시간 동안 0으로 부드럽게 줄이는 코루틴
+    IEnumerator changeHeight(RectTransform rt, float duration, float delayBeforeStart, float height = 0)
+    {
+        // 1. 지정된 시간만큼 대기 (애니메이션 시작 전)
+        if (delayBeforeStart > 0)
+        {
+            yield return new WaitForSeconds(delayBeforeStart);
+        }
+
+        float startHeight = rt.sizeDelta.y;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, Mathf.Lerp(startHeight, height, t));
+            yield return null;
+        }
+
+        // 최종 높이 0으로 설정
+        rt.sizeDelta = new Vector2(rt.sizeDelta.x, height);
+    }
+
+    IEnumerator FadeOutTextAlpha(TMP_Text targetText, float duration, float delayBeforeStart)
+    {
+        if (delayBeforeStart > 0)
+        {
+            yield return new WaitForSeconds(delayBeforeStart);
+        }
+        // 대상 TMP_Text 컴포넌트의 색상 가져오기
+        Color startColor = targetText.color;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration; // 0에서 1로 가는 비율
+
+            // 투명도(Alpha) 값만 시작(1)에서 0으로 Lerp
+            startColor.a = Mathf.Lerp(1f, 0f, t);
+
+            // 변경된 색상을 TMP_Text에 적용
+            targetText.color = startColor;
+
+            yield return null; // 다음 프레임까지 대기
+        }
+
+        // 최종 투명도를 0으로 설정 (정확도를 위해)
+        startColor.a = 0f;
+        targetText.color = startColor;
+    }
+}

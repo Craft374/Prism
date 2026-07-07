@@ -1,0 +1,402 @@
+// using Unity.VisualScripting;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.Video;
+using TMPro; 
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine.Networking;
+using SimpleJSON;
+using System;
+using Unity.VisualScripting;
+using UnityEditor.Embree;
+
+public class First_b : MonoBehaviour
+{
+    private Canvas first_canvas;
+    private Canvas login_canvas;
+    private Canvas create_account_canvas;
+
+    private Button login;
+    private Button make_account;
+    private VideoPlayer videoPlayer;
+    private save_data SaveData;
+
+    private GameObject home_button;
+
+    // login
+    private TMP_InputField idInput;
+    private TMP_InputField pwdInput;
+    private Button loginBtn;
+    private RectTransform login_back;
+    private string ID;
+    private string raw_PWD;
+    public web_account web_account;
+    private bool login_ing = false;
+
+    // create account
+    private TMP_InputField idInput_create;
+    private TMP_InputField pwdInput_first;
+    private TMP_InputField pwdInput_last;
+
+    private Button create_accountBtn;
+    private RectTransform create_account_back;
+    // 입력 값을 저장할 변수
+    private string savedID;
+    private string savedPWD;
+
+    void Awake()
+    {
+        SaveData = GameObject.Find("destory")?.GetComponent<save_data>();
+        first_canvas = GameObject.Find("first")?.GetComponent<Canvas>();
+        login_canvas = GameObject.Find("login")?.GetComponent<Canvas>();
+        create_account_canvas = GameObject.Find("create_account_canvas")?.GetComponent<Canvas>();
+        login_canvas.enabled = false;
+        create_account_canvas.enabled = false;
+        save_data.STATE_IDLE = 0;
+    }
+    void Start()
+    {
+        login = GameObject.Find("login_session_btn")?.GetComponent<Button>();
+        make_account = GameObject.Find("make_account_btn_f")?.GetComponent<Button>();
+        videoPlayer = GameObject.Find("title").GetComponent<VideoPlayer>();
+        videoPlayer.Play();
+
+        login.onClick.AddListener(() =>
+        {
+            first_canvas.enabled = false;
+            login_canvas.enabled = true;
+            // create_account_canvas.enabled = false;
+            login_btn();
+            videoPlayer.transform.SetParent(login_canvas.transform, false);
+            save_data.STATE_IDLE = 1;
+        });
+        make_account.onClick.AddListener(() =>
+        {
+            first_canvas.enabled = false;
+            login_canvas.enabled = false;
+            create_account_canvas.enabled = true;
+            save_data.STATE_IDLE = 2;
+            new_btn();
+            videoPlayer.transform.SetParent(create_account_canvas.transform, false);
+            home_button?.transform.SetParent(create_account_canvas.transform, false);
+        });
+        home_button = GameObject.Find("home");
+        home_button?.GetComponent<Button>()?.onClick.AddListener(() =>
+        {
+            first_canvas.enabled = true;
+            login_canvas.enabled = false;
+            create_account_canvas.enabled = false;
+            videoPlayer.transform.SetParent(first_canvas.transform, false);
+            home_button?.transform.SetParent(first_canvas.transform, false);
+            save_data.STATE_IDLE = 0;
+        });
+    }
+    private void login_btn()
+    {
+        idInput = GameObject.Find("id_input")?.GetComponent<TMP_InputField>();
+        pwdInput = GameObject.Find("pwd_input")?.GetComponent<TMP_InputField>();
+        loginBtn = GameObject.Find("login_btn")?.GetComponent<Button>();
+        login_back = GameObject.Find("login_back")?.GetComponent<RectTransform>();
+
+
+
+        // 버튼 클릭 이벤트 연결
+        loginBtn?.onClick.AddListener(OnLoginButtonClicked);
+        pwdInput?.onEndEdit.AddListener(pwd_enter);
+    }
+    void Update()
+    {
+        if (save_data.STATE_IDLE == 1)
+        {
+            if (Input.GetKeyDown(KeyCode.Return)) login_after();
+        }
+        
+    }
+
+    private void pwd_enter(string text) 
+    { 
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            // Debug.Log("엔터키 감지됨");
+            OnLoginButtonClicked(); 
+        }
+    }
+
+    private void login_after()
+    {
+        float duration = 0.5f;
+        StartCoroutine(changeHeight(login_back, 0.7f, 0.3f, 0f));
+        StartCoroutine(changeHeight(idInput.GetComponent<RectTransform>(), duration, 0f));
+        StartCoroutine(changeHeight(pwdInput.GetComponent<RectTransform>(), duration, 0f));
+        StartCoroutine(changeHeight(GameObject.Find("login_btn")?.GetComponent<RectTransform>(), duration, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("passwd")?.GetComponent<TMP_Text>(), duration, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("user_id")?.GetComponent<TMP_Text>(), duration, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("title_t")?.GetComponent<TMP_Text>(), duration, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("login_btn_text")?.GetComponent<TMP_Text>(), duration, 0f));
+        StartCoroutine(wait_scene(1.1f));
+    }
+
+    private void make_file(string id, string data)
+    {
+        // StreamingAssets 폴더 경로
+        string dir = Application.streamingAssetsPath;
+
+        // 파일 이름: savedID.txt
+        string path = Path.Combine(dir, id + ".txt");
+
+        // 폴더가 없으면 만든다 (Editor에서는 가능)
+        if (!Directory.Exists(dir))
+            Directory.CreateDirectory(dir);
+
+        // 1. 파일이 없으면: 새로 만들고 첫 줄에 비번 저장 → 뒤 코드 실행
+        if (!File.Exists(path))
+        {
+            Debug.Log($"파일이 없어 {path} 를 새로 만듭니다.");
+
+            try
+            {
+                // 첫 줄: 비밀번호, 둘째 줄: ID (원래 코드 흐름 유지)
+                File.WriteAllText(path, data);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"파일 생성 중 오류: {ex.Message}");
+            }
+            return;
+        }
+        else
+        {
+            File.WriteAllText(path, data);
+        }
+    }
+
+    public void OnLoginButtonClicked()
+    {
+        ID = idInput.text;
+        raw_PWD = pwdInput.text;
+        if (ID == "" || raw_PWD == "")
+        {
+            Debug.LogError("아이디 혹은 비밀번호가 비어있습니다.");
+            return;
+        }
+        // Debug.Log(raw_PWD);
+        // // id틀림
+        // StartCoroutine(web_account.MainFlow(1, "testqwdqwdqwdwqd", "qwdkop1", (result) => { Debug.Log("1. 결과: " + result); }));
+        // // 비번 틀림
+        // StartCoroutine(web_account.MainFlow(1, "test", "qwdkop1", (result) => { Debug.Log("2. 결과: " + result); }));
+        // // 로그인 성공
+        // StartCoroutine(web_account.MainFlow(1, "test", "qwdkop", (result) => { Debug.Log("3. 결과: " + result); }));
+
+        //실전
+        if (login_ing) return;
+        if (ID != "" && raw_PWD != "")
+        {
+            login_ing = true;
+            StartCoroutine(web_account.MainFlow(1, ID, raw_PWD, (result) =>
+            {
+                if (result == "login")
+                {
+                    StartCoroutine(GetAccountData(ID, (result) =>
+                    {
+                        Debug.Log(Base64Decode(result));
+                        make_file(ID, result);
+                    }));
+                    login_after();
+                }
+                else if (result == "wrong_password")
+                {
+                    Debug.LogError("비밀번호가 틀렸습니다.");
+                    login_ing = false;
+                }
+                else if (result == "no_id")
+                {
+                    Debug.LogError("존재하지 않는 아이디입니다.");
+                    login_ing = false;
+                }
+                Debug.Log("결과: " + result);
+            }));
+        }
+    }
+    // RectTransform의 height를 지정된 시간 동안 0으로 부드럽게 줄이는 코루틴
+    IEnumerator changeHeight(RectTransform rt, float duration, float delayBeforeStart, float height = 0)
+    {
+        // 1. 지정된 시간만큼 대기 (애니메이션 시작 전)
+        if (delayBeforeStart > 0)
+        {
+            yield return new WaitForSeconds(delayBeforeStart);
+        }
+
+        float startHeight = rt.sizeDelta.y;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, Mathf.Lerp(startHeight, height, t));
+            yield return null;
+        }
+
+        // 최종 높이 0으로 설정
+        rt.sizeDelta = new Vector2(rt.sizeDelta.x, height);
+    }
+
+    IEnumerator FadeOutTextAlpha(TMP_Text targetText, float duration, float delayBeforeStart)
+    {
+        if (delayBeforeStart > 0)
+        {
+            yield return new WaitForSeconds(delayBeforeStart);
+        }
+        // 대상 TMP_Text 컴포넌트의 색상 가져오기
+        Color startColor = targetText.color;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration; // 0에서 1로 가는 비율
+
+            // 투명도(Alpha) 값만 시작(1)에서 0으로 Lerp
+            startColor.a = Mathf.Lerp(1f, 0f, t);
+
+            // 변경된 색상을 TMP_Text에 적용
+            targetText.color = startColor;
+
+            yield return null; // 다음 프레임까지 대기
+        }
+
+        // 최종 투명도를 0으로 설정 (정확도를 위해)
+        startColor.a = 0f;
+        targetText.color = startColor;
+    }
+    
+    IEnumerator GetAccountData(string ID, System.Action<string> callback)
+    {
+        string url = $"http://cr-api.kro.kr:56024/accounts";
+
+        // 1. UnityWebRequest를 사용하여 GET 요청 생성
+        using (UnityWebRequest webRequest = UnityWebRequest.Get(url))
+        {
+            // 요청이 완료될 때까지 기다립니다.
+            yield return webRequest.SendWebRequest();
+
+            // 2. 오류 확인
+            if (webRequest.result == UnityWebRequest.Result.ConnectionError || webRequest.result == UnityWebRequest.Result.ProtocolError)
+            {
+                Debug.LogError("Error: " + webRequest.error);
+            }
+            else
+            {
+                // 응답으로 받은 JSON 문자열
+                string jsonText = webRequest.downloadHandler.text;
+
+                // SimpleJSON을 사용하여 JSON 파싱
+                var N = JSON.Parse(jsonText);
+
+                // 파이썬 코드의 `["test"]["save_data"]`에 해당하는 값에 접근
+                string saveData = N[ID]["save_data"].Value;
+
+                // 최종 데이터 출력
+                // Debug.Log(saveData);
+                callback?.Invoke(saveData);
+            }
+        }
+    }
+    
+    IEnumerator wait_scene(float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        SceneManager.LoadScene("quest");
+    }
+
+    public string Base64Decode(string base64EncodedData)
+    {
+        // 1. Base64 문자열을 바이트 배열로 디코딩
+        byte[] base64EncodedBytes = Convert.FromBase64String(base64EncodedData);
+
+        // 2. 바이트 배열을 원래 문자열로 변환 (인코딩 시 사용한 것과 동일한 인코딩 사용)
+        return Encoding.UTF8.GetString(base64EncodedBytes);
+    }
+    public string Base64Encode(string plainText)
+    {
+        // 1. 문자열을 바이트 배열로 변환 (일반적으로 UTF8 인코딩 사용)
+        byte[] plainTextBytes = Encoding.UTF8.GetBytes(plainText);
+        
+        // 2. 바이트 배열을 Base64 문자열로 변환
+        return Convert.ToBase64String(plainTextBytes);
+    }
+
+    void new_btn()
+    {
+        idInput_create = GameObject.Find("id_input")?.GetComponent<TMP_InputField>();
+        pwdInput_first = GameObject.Find("pwd_first")?.GetComponent<TMP_InputField>();
+        pwdInput_last = GameObject.Find("pwd_recheck")?.GetComponent<TMP_InputField>();
+        create_accountBtn = GameObject.Find("make_account_btn")?.GetComponent<Button>();
+        create_account_back = GameObject.Find("create_account_back")?.GetComponent<RectTransform>();
+
+        // 버튼 클릭 이벤트 연결
+        create_accountBtn?.onClick.AddListener(cre_act_OnLoginButtonClicked);
+    }
+    private void ExecuteSubsequentCode()
+    {
+        StartCoroutine(changeHeight(create_account_back, 1f, 0.8f, 100f));
+        StartCoroutine(changeHeight(idInput_create.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(changeHeight(pwdInput_first.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(changeHeight(create_accountBtn.GetComponent<RectTransform>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("passwd")?.GetComponent<TMP_Text>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("user_id_create")?.GetComponent<TMP_Text>(), 1f, 0f));
+        StartCoroutine(FadeOutTextAlpha(GameObject.Find("c_title")?.GetComponent<TMP_Text>(), 1f, 0f));
+        // StartCoroutine(FadeOutTextAlpha(GameObject.Find("login_btn_text")?.GetComponent<TMP_Text>(), 1f, 0f));
+    }
+    public void cre_act_OnLoginButtonClicked()
+    {
+        // GetAccount("test_user");
+        // 현재 이 코드가 붙어있는 오브젝트 이름 출력
+        Debug.Log(gameObject.name);
+        if (idInput_create.text != "")
+        {
+            if (pwdInput_first.text == pwdInput_last.text && pwdInput_first.text != "" && pwdInput_last.text != "")
+            {
+                Debug.Log($"굿 {pwdInput_first.text}, {pwdInput_last.text}");
+                StartCoroutine(web_account.MainFlow(2,  idInput_create.text, pwdInput_last.text, (result) =>
+                {
+                    Debug.Log("결과: " + result);
+                    if (result == "isit_id")
+                    {
+                        Debug.LogError("이미 사용 중이거나 사용할 수 없는 아이디입니다.");
+                    }
+                    if (result == "make_ok")
+                    {
+                        Debug.Log("굿굿");
+                        ExecuteSubsequentCode();
+                        // ExecuteSubsequentCode가 완벽히 끝난후 실행
+                        
+                        first_canvas.enabled = false;
+                        login_canvas.enabled = true;
+                        create_account_canvas.enabled = false;
+                        login_btn();
+                        videoPlayer.transform.SetParent(login_canvas.transform, false);
+                        save_data.STATE_IDLE = 1;
+                    }
+                }));
+            }
+            else if (pwdInput_first.text != "" || pwdInput_last.text != "")
+            {
+                Debug.LogError($"비번 틀림 {pwdInput_first.text}, {pwdInput_last.text}");
+            }
+            else
+            {
+                Debug.LogError("비번 없음");
+            }
+        }
+        else
+        {
+            Debug.LogError("아이디 없음");
+        }
+    }
+    
+
+}
