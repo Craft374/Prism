@@ -18,3 +18,5 @@ client/Client/Assets/StreamingAssets
 echo "<api_server>/" >> .gitignore
 client/Client/Assets/Script
 client/Client/Build
+client/Client/Assets/Codex_script/MP3
+.DS_Store
